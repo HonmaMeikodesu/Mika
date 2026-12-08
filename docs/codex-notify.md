@@ -4,7 +4,13 @@
 
 ## 云电脑上的 Codex
 
-先[安装 Mika CLI](computer-install.md#cli安装)和 Codex CLI。在手机的「设置 → 高级 → 连接电脑」完成[远程 Relay 配对](dev/remote-mcp.md)或[私网连接](cli.md#连接手机)，把手机的访问令牌保存在私有文件里。
+先安装 Codex CLI，再按[安装方式](computer-install.md#cli安装)安装 Mika CLI。已有本地 wheel 和 Python 3.11 时，可以用 uv 离线安装到独立工具环境。
+
+```bash
+uv tool install --offline --no-index --python 3.11 /path/to/mika_phone_cli-0.1.1-py3-none-any.whl
+```
+
+在手机的「设置 → 高级 → 连接电脑」完成[远程 Relay 配对](dev/remote-mcp.md)或[私网连接](cli.md#连接手机)，把手机的访问令牌保存在私有文件里。
 
 ```bash
 mika codex setup --url https://mika.example.com --token-file /path/to/mika.token
