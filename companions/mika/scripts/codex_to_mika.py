@@ -30,8 +30,11 @@ def marked_job(notification):
 def mika_task(args, *action, goal=None):
     command = [
         sys.executable, str(MIKA_CLI),
-        "--url", args.url, "--token-file", args.token_file, "--json", "task", *action,
+        "--url", args.url, "--token-file", args.token_file, "--json",
     ]
+    if args.host_header is not None:
+        command.extend(("--host-header", args.host_header))
+    command.extend(("task", *action))
     try:
         result = subprocess.run(command, input=goal, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except OSError:
@@ -46,6 +49,7 @@ def mika_task(args, *action, goal=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", required=True, help="Mika Task API origin or /api/v1 URL")
+    parser.add_argument("--host-header", help="Public Relay hostname for a loopback HTTP connection")
     parser.add_argument("--token-file", required=True, help="Private file containing the phone's access token")
     parser.add_argument("--conversation", help="Reuse a remote conversation ID returned by Mika")
     parser.add_argument("--log-file", type=Path, help="Append delivery receipts to this file")

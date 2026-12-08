@@ -37,6 +37,7 @@ AI Agent 请直接看 [Agent 快速路径](agent-quickstart.md)。
 
 - **CLI 或 Skill**：先按[安装、升级和卸载](computer-install.md)装好，再看[连接与任务命令](cli.md)。
 - **MCP**：按[电脑连接（MCP）](mcp.md)，USB 和 Wi-Fi / VPN 两种连法都有一步步的说明。
+- **Codex**：在运行 Codex 的电脑执行 `mika codex setup`。它会检查 Mika 连接并添加任务工具和技能。[Codex 接入](codex-notify.md)
 - **飞书**：可选的[飞书连接器](feishu.md)扫码创建或关联机器人后，在飞书私聊里派任务、收结果；电脑上的连接器进程要一直在线。
 - **让电脑上的 AI 助手替你装**：手机经 USB 连着电脑时，把[用电脑上的 AI 助手安装](install-with-agent.md)这份说明交给它：它先把 Mika 装到手机上；你也要电脑访问的话，它会按你选的入口接着配好。
 

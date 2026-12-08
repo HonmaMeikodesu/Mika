@@ -24,7 +24,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 API = "/api/v1"
 DEFAULT_PACKAGE = "com.wangzan101.mika"
 # Stable entry point kept in the APK for the CLI; internal classes behind it may move.
@@ -83,10 +83,16 @@ def redact(value, secrets):
 
 
 class Client:
-    def __init__(self, base, token, timeout=15):
+    def __init__(self, base, token, timeout=15, *, host_header=None):
         self.base, self.token, self.timeout = base, token, timeout
+        self.host_header = host_header
         # Local/private phone traffic should not be sent through an ambient HTTP proxy.
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+
+    def open(self, request, timeout=None):
+        if self.host_header is not None:
+            request.add_unredirected_header("Host", self.host_header)
+        return self.opener.open(request, timeout=timeout or self.timeout)
 
     def request(self, method, path="", body=None, *, mutation=False, timeout=None, task_id=None,
                 accept="application/json", expect="application/json", max_bytes=MAX_RESPONSE):
@@ -97,7 +103,7 @@ class Client:
             "X-Mika-Client": "mika-cli/" + VERSION,
         })
         try:
-            with self.opener.open(req, timeout=timeout or self.timeout) as response:
+            with self.open(req, timeout) as response:
                 raw = response.read(max_bytes + 1)
                 if len(raw) > max_bytes:
                     if "/export" in path:
@@ -281,17 +287,26 @@ def progress(args, message):
 
 @contextlib.contextmanager
 def connection(args, secrets):
+    host_header = getattr(args, "host_header", None)
     if args.url:
         if args.device or not args.token_file:
             raise CliError("arguments", "Use --url with --token-file, without --device.")
         base = base_url(args.url)
+        if host_header is not None:
+            address = urllib.parse.urlsplit(base)
+            if address.scheme != "http" or address.hostname not in {"127.0.0.1", "::1"}:
+                raise CliError("arguments", "--host-header requires an HTTP URL on 127.0.0.1 or ::1.")
+            if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?", host_header):
+                raise CliError("arguments", "--host-header must be a hostname.")
         try:
             token = clean_token(Path(args.token_file).read_text(encoding="utf-8").strip())
         except (OSError, UnicodeError):
             raise CliError("credentials", "Could not read the token file.") from None
         secrets.append(token)
-        yield Client(base, token, args.request_timeout), {"transport": "http"}
+        yield Client(base, token, args.request_timeout, host_header=host_header), {"transport": "http"}
         return
+    if host_header is not None:
+        raise CliError("arguments", "--host-header requires --url.")
     if args.token_file:
         raise CliError("arguments", "--token-file requires --url; ADB reads the current token from the phone.")
     adb = Adb(args.adb, args.device or os.environ.get("ANDROID_SERIAL"), getattr(args, "adb_server_port", None))
@@ -762,6 +777,8 @@ def parser():
     common.add_argument("--adb-server-port", type=bounded_int(1, 65535), default=argparse.SUPPRESS,
                         help="Port of the computer's ADB server (default: adb's own, usually 5037)")
     common.add_argument("--request-timeout", type=request_timeout, default=argparse.SUPPRESS, help="HTTP timeout in seconds (default: 15; bounded waits get at least timeout + 5)")
+    common.add_argument("--host-header", default=argparse.SUPPRESS,
+                        help="Public Relay hostname for a loopback HTTP connection")
     connection_options = Parser(add_help=False, parents=[common])
     connection_options.add_argument("--package", dest="mika_package", type=application_id, default=argparse.SUPPRESS,
                                     help=f"Mika application ID for ADB (default: {DEFAULT_PACKAGE})")
@@ -769,6 +786,7 @@ def parser():
                parents=[connection_options])
     p.add_argument("--version", action="version", version="mika " + VERSION)
     sub = p.add_subparsers(dest="command", required=True)
+    sub.add_parser("codex", help="Set up Mika tools and reply delivery in Codex")
     sub.add_parser("connect", help="Enable ADB computer access and verify task API", parents=[connection_options])
     sub.add_parser("doctor", help="Read connection and phone state without starting a task", parents=[connection_options])
     sub.add_parser("devices", help="List ADB devices", parents=[common])
@@ -829,6 +847,9 @@ def main(argv=None):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["codex"]:
+        from mika_codex import main as codex_main
+        return codex_main(argv[1:])
     secrets, code = [], 0
     compact = json_flag(argv)
     try:
